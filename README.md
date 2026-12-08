@@ -15,7 +15,7 @@ As a plugin:
 /plugin install slack@pravnyadv
 ```
 
-Or clone and run `./install.sh`. It copies the skill into `~/.claude/skills/slack-messages` and links `slk` into `~/.local/bin`.
+Or clone and run `./install.sh`. It links the skill folder into `~/.claude/skills/slack-messages` (edits in the clone are live) and links `slk` into `~/.local/bin`.
 
 ## Setup
 

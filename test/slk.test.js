@@ -4,7 +4,7 @@ process.env.SLACK_USER_TOKEN = 'xoxp-test';
 process.env.SLK_WPM = '0';
 delete process.env.CLAUDE_CODE_SESSION_ID;
 process.env.SLK_DB = require('path').join(require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'slk-test-')), 'slk.db');
-const { SlackApiError, api, parseTarget, checkStyle, expandMentions } = require('../lib/slack');
+const { SlackApiError, api, parseTarget, checkStyle, expandMentions, readableText } = require('../lib/slack');
 const { main, io, typingMs } = require('../slk');
 const fs = require('fs');
 const os = require('os');
@@ -310,4 +310,26 @@ test('typing pause follows WPM, floors at 2s, caps at 90s, off at 0', () => {
   assert.strictEqual(typingMs('ok', 80, 0.5), 2_000);
   assert.strictEqual(typingMs(words(500), 80, 0.5), 90_000);
   assert.strictEqual(typingMs(words(40), 0), 0);
+});
+
+test('an image attachment is downloaded whatever its size and its line names the saved path', async () => {
+  const dir = process.env.SLK_FILES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'slk-files-'));
+  const urls = [];
+  global.fetch = async (url) => { urls.push(url); return { ok: true, arrayBuffer: async () => Buffer.from('PNGDATA') }; };
+  const f = { id: 'F1', name: 'shot.png', mimetype: 'image/png', size: 5 * 1024 * 1024, url_private: 'https://files.slack.com/files-pri/T-F1/shot.png' };
+  const out = await readableText({ text: '', files: [f] });
+  const saved = path.join(dir, 'F1-shot.png');
+  assert.strictEqual(out, `[image: shot.png (image/png, 5120 KB), saved to ${saved}]`);
+  assert.deepStrictEqual(urls, [f.url_private]);
+  assert.strictEqual(fs.readFileSync(saved, 'utf8'), 'PNGDATA');
+});
+
+test('a non-image attachment over 500 KB is not downloaded', async () => {
+  process.env.SLK_FILES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'slk-files-'));
+  const urls = [];
+  global.fetch = async (url) => { urls.push(url); return { ok: true, arrayBuffer: async () => Buffer.from('x') }; };
+  const f = { id: 'F2', name: 'big.pdf', mimetype: 'application/pdf', size: 600 * 1024, url_private: 'https://files.slack.com/files-pri/T-F2/big.pdf' };
+  const out = await readableText({ text: '', files: [f] });
+  assert.match(out, /not downloaded: over 500 KB/);
+  assert.deepStrictEqual(urls, []);
 });

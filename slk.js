@@ -2,7 +2,7 @@
 /** slk: Slack CLI. Reads and posts as the owner of SLACK_USER_TOKEN. See README.md. */
 const fs = require('fs');
 const readline = require('readline');
-const { ROOT, api, envFile, envValue, stylePath, parseTarget, checkStyle, expandMentions, when, nameOfUser, replaceUserIds } = require('./lib/slack');
+const { ROOT, api, envFile, envValue, stylePath, parseTarget, checkStyle, expandMentions, when, nameOfUser, readableText } = require('./lib/slack');
 const listener = require('./lib/listen');
 const store = require('./lib/store');
 
@@ -247,7 +247,7 @@ Steps:
     store.link(channel);
     const rows = [];
     for (const m of messages.reverse()) {
-      rows.push({ ts: m.ts, time: when(m.ts), name: m.user ? await nameOfUser(m.user) : (m.username || 'bot'), text: await replaceUserIds(m.text || ''), replies: m.reply_count || 0 });
+      rows.push({ ts: m.ts, time: when(m.ts), name: m.user ? await nameOfUser(m.user) : (m.username || 'bot'), text: await readableText(m), replies: m.reply_count || 0 });
     }
     out(flags, rows.map((r) => `[${r.time}] ${r.name}: ${r.text}${r.replies ? ` (${r.replies} replies, slk read ${channel} ${r.ts})` : ''}`).join('\n') || 'No messages.', rows);
   },
@@ -271,7 +271,7 @@ Steps:
     const rows = [];
     for (const m of [messages[0], ...messages.slice(1 + hidden)]) {
       const name = m.user ? await nameOfUser(m.user) : (m.username || m.bot_id || 'bot');
-      const text = await replaceUserIds(m.text || '');
+      const text = await readableText(m);
       rows.push({ ts: m.ts, user: m.user, name, text, time: when(m.ts) });
     }
     const lines = rows.map((r) => `[${r.time}] ${r.name}: ${r.text}`);
